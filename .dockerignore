@@ -1,0 +1,10 @@
+**
+!api/**
+!customers/**
+!scripts/**
+!mock-northwind/**
+!migrations/**
+!eval/**
+!tests/**
+!requirements.txt
+**/__pycache__

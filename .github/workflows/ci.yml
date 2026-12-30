@@ -1,0 +1,49 @@
+name: TriageDesk
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+    env:
+      DATABASE_URL: postgresql://postgres@localhost/postgres
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - run: python -m eval.run_eval --gate
+      - run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks@sha256:b5918eb91b8d2473cec722f066abb4352e4ffdc4ec9f4283ec143aba9ec9ebc4 git /repo --redact
+      - name: Build and smoke test
+        run: |
+          export POSTGRES_PASSWORD=$(openssl rand -hex 24)
+          docker compose up --build -d --wait
+          curl --retry 10 --retry-connrefused -fsS localhost:3000/api/readyz
+          docker compose exec -T metrics promtool check rules /etc/prometheus/triagedesk.yaml
+          for service in api web; do
+            docker tag "$(docker compose images -q "$service" | head -1)" "desk-$service:ci"
+          done
+      - uses: anchore/sbom-action@v0
+        with:
+          image: desk-api:ci
+          artifact-name: api.spdx.json
+      - uses: anchore/sbom-action@v0
+        with:
+          image: desk-web:ci
+          artifact-name: web.spdx.json
+      - uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: desk-api:ci
+          severity: CRITICAL,HIGH
+      - uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: desk-web:ci
+          severity: CRITICAL,HIGH

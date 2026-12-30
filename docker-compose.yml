@@ -1,0 +1,47 @@
+x-python: &python
+  build:
+    context: .
+    dockerfile: api/Dockerfile
+  restart: unless-stopped
+services:
+  db:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    user: postgres
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to a random alphanumeric string}
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 3s
+      retries: 30
+  mock:
+    <<: *python
+    command: [uvicorn, app:app, --app-dir, mock-northwind, --host, "0.0.0.0", --no-access-log]
+  api:
+    <<: *python
+    depends_on:
+      db: {condition: service_healthy}
+      mock: {condition: service_started}
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db/postgres
+      CUSTOMER: ${CUSTOMER:-northwind}
+      MODEL_ENABLED: ${MODEL_ENABLED:-0}
+      CLAUDE_MODEL: ${CLAUDE_MODEL:-claude-sonnet-4-6}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/readyz')"]
+      interval: 5s
+      retries: 24
+  web:
+    build: web
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      api: {condition: service_healthy}
+  metrics:
+    image: prom/prometheus@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./alerts:/etc/prometheus:ro
+volumes:
+  data: {}

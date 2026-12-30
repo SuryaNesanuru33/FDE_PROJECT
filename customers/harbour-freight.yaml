@@ -1,0 +1,9 @@
+name: Harbour Freight
+floor: 0.9
+minutes: 8
+teams:
+  Delivery: Dispatch
+  Billing: Accounts
+  Damage: Returns
+  Access: IT
+  Other: Service desk

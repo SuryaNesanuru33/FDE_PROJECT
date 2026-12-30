@@ -1,0 +1,9 @@
+name: Northwind Logistics
+floor: 0.8
+minutes: 11
+teams:
+  Delivery: Logistics
+  Billing: Finance
+  Damage: Claims
+  Access: Technical support
+  Other: General support

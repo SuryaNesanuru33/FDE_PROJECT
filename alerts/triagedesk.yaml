@@ -1,0 +1,16 @@
+groups:
+  - name: desk
+    rules:
+      - alert: DeskAbsent
+        expr: absent(up{job="desk"}) or up{job="desk"} == 0
+        for: 1m
+      - alert: IngestStale
+        expr: time() - desk_last_sync > 900
+        for: 2m
+      - alert: DeskErrors
+        expr: increase(desk_errors_total[5m]) > 2
+      - alert: ProviderFailure
+        expr: increase(desk_fallback_total[10m]) > 0
+      - alert: QueueSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(desk_request_seconds_bucket{route="/queue"}[5m]))) > 1
+        for: 5m
